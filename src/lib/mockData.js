@@ -175,13 +175,17 @@ export function getMockReadingWithPrevious(dateStr) {
   const sorted = toSortedReadings(state.readingsByDate);
   const reading = state.readingsByDate.get(dateStr) || null;
   let previous = null;
+  let lastServiceTank = null;
   for (let i = sorted.length - 1; i >= 0; i--) {
     if (sorted[i].date < dateStr) {
-      previous = sorted[i];
-      break;
+      if (previous == null) previous = sorted[i];
+      if (lastServiceTank == null && sorted[i].serviceTankLitres != null) {
+        lastServiceTank = { date: sorted[i].date, litres: sorted[i].serviceTankLitres };
+      }
+      if (previous != null && lastServiceTank != null) break;
     }
   }
-  return { reading: serialize(reading), previous: serialize(previous) };
+  return { reading: serialize(reading), previous: serialize(previous), lastServiceTank };
 }
 
 export function upsertMockReading(body) {

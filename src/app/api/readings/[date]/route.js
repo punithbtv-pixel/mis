@@ -23,17 +23,29 @@ export async function GET(_request, { params }) {
     return NextResponse.json(getMockReadingWithPrevious(dateParam));
   }
 
-  const [reading, previous] = await Promise.all([
+  const [reading, previous, lastServiceTankRow] = await Promise.all([
     prisma.dailyReading.findUnique({ where: { date } }),
     prisma.dailyReading.findFirst({
       where: { date: { lt: date } },
       orderBy: { date: "desc" },
     }),
+    // Service Tank is entered occasionally and held constant in between (see
+    // calc.js), so the sanity-check below needs the most recent *known*
+    // reading, not just the immediately preceding row (which may itself be blank).
+    prisma.dailyReading.findFirst({
+      where: { date: { lt: date }, serviceTankLitres: { not: null } },
+      orderBy: { date: "desc" },
+      select: { date: true, serviceTankLitres: true },
+    }),
   ]);
+  const lastServiceTank = lastServiceTankRow
+    ? { date: toDateStr(lastServiceTankRow.date), litres: lastServiceTankRow.serviceTankLitres }
+    : null;
 
   return NextResponse.json({
     reading: serialize(reading),
     previous: serialize(previous),
+    lastServiceTank,
   });
 }
 
