@@ -21,10 +21,6 @@ function EntryForm() {
   const [date, setDate] = useState(initialDate);
   const [values, setValues] = useState({});
   const [previous, setPrevious] = useState(null);
-  const [lastServiceTank, setLastServiceTank] = useState(null);
-  const [serviceTankAck, setServiceTankAck] = useState(false);
-  const [serviceTankConfirmed, setServiceTankConfirmed] = useState(null);
-  const [role, setRole] = useState(null);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
@@ -39,7 +35,6 @@ function EntryForm() {
       .then((r) => r.json())
       .then((d) => {
         const role = d.user?.role;
-        setRole(role ?? null);
         if (role !== "ADMIN" && role !== "ENGINEER") {
           setForbidden(true);
           router.replace("/");
@@ -61,9 +56,6 @@ function EntryForm() {
         next.dieselIssuances = Array.isArray(r.dieselIssuances) ? r.dieselIssuances : [];
         setValues(next);
         setPrevious(data.previous);
-        setLastServiceTank(data.lastServiceTank ?? null);
-        setServiceTankAck(false);
-        setServiceTankConfirmed(r.serviceTankConfirmedLitres ?? null);
       })
       .finally(() => active && setLoading(false));
     return () => {
@@ -73,21 +65,7 @@ function EntryForm() {
 
   function setField(field, v) {
     setValues((prev) => ({ ...prev, [field]: v }));
-    if (field === "serviceTankLitres") setServiceTankAck(false);
   }
-
-  // Sanity-check: Service Tank is a hand-dipped reading, held constant between
-  // entries (see calc.js) — so unless it was topped up, today's figure should
-  // be the last known reading minus whatever was issued since then. A mismatch
-  // usually means a typo in one of those two numbers.
-  const issuedToday = (values.dieselIssuances ?? []).reduce((sum, it) => sum + (Number(it.liters) || 0), 0);
-  const serviceTankEntered = values.serviceTankLitres !== "" && values.serviceTankLitres != null ? Number(values.serviceTankLitres) : null;
-  const expectedServiceTank = lastServiceTank != null && serviceTankEntered != null ? lastServiceTank.litres - issuedToday : null;
-  const serviceTankDiff = expectedServiceTank != null ? Math.round((serviceTankEntered - expectedServiceTank) * 100) / 100 : null;
-  // An ADMIN already confirmed this exact value for this day — don't ask again.
-  const serviceTankAlreadyConfirmed = serviceTankConfirmed != null && serviceTankConfirmed === serviceTankEntered;
-  const serviceTankMismatch = serviceTankDiff != null && Math.abs(serviceTankDiff) > 0.5 && !serviceTankAlreadyConfirmed;
-  const canSave = !serviceTankMismatch || serviceTankAck;
 
   function addIssuance() {
     const liters = Number(issuanceDraft.liters);
@@ -115,12 +93,9 @@ function EntryForm() {
     const res = await fetch("/api/readings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date, ...values, serviceTankAck: serviceTankMismatch && serviceTankAck }),
+      body: JSON.stringify({ date, ...values }),
     });
     setStatus(res.ok ? "saved" : "error");
-    if (res.ok && role === "ADMIN" && serviceTankMismatch && serviceTankAck) {
-      setServiceTankConfirmed(serviceTankEntered);
-    }
     if (res.ok) setTimeout(() => setStatus(""), 2500);
   }
 
@@ -171,9 +146,8 @@ function EntryForm() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {group.fields.map((f) => {
                 const d = f.cumulative === false ? null : delta(f.field);
-                const isServiceTank = f.field === "serviceTankLitres";
                 return (
-                  <div key={f.field} className={isServiceTank && serviceTankMismatch ? "col-span-2" : undefined}>
+                  <div key={f.field}>
                     <label className="block text-xs font-medium text-slate-600 mb-1">
                       {f.label}
                       {f.unit && (
@@ -195,25 +169,6 @@ function EntryForm() {
                         ? "Hours available that day (0–24)"
                         : d != null && <>Δ {fmt(d, 1)}</>}
                     </div>
-                    {isServiceTank && serviceTankMismatch && (
-                      <div className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                        <p>
-                          Expected around <b>{fmt(expectedServiceTank, 1)} L</b> (last known reading{" "}
-                          {lastServiceTank?.date} was <b>{fmt(lastServiceTank.litres, 1)} L</b>
-                          {issuedToday > 0 && <> − {fmt(issuedToday, 1)} L issued today</>}). You entered{" "}
-                          <b>{fmt(serviceTankEntered, 1)} L</b>, {serviceTankDiff > 0 ? "higher" : "lower"} by{" "}
-                          <b>{fmt(Math.abs(serviceTankDiff), 1)} L</b>.
-                        </p>
-                        <label className="mt-1.5 flex items-center gap-1.5 font-medium">
-                          <input
-                            type="checkbox"
-                            checked={serviceTankAck}
-                            onChange={(e) => setServiceTankAck(e.target.checked)}
-                          />
-                          This reading is correct (e.g. the tank was topped up)
-                        </label>
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -314,7 +269,7 @@ function EntryForm() {
         <div className="flex items-center gap-3">
           <button
             type="submit"
-            disabled={status === "saving" || loading || !canSave}
+            disabled={status === "saving" || loading}
             className="bg-slate-900 text-white rounded-lg px-5 py-2.5 font-medium hover:bg-slate-800 disabled:opacity-60"
           >
             {status === "saving" ? "Saving…" : "Save reading"}
@@ -324,9 +279,6 @@ function EntryForm() {
           )}
           {status === "error" && (
             <span className="text-sm text-red-600">Save failed</span>
-          )}
-          {!canSave && (
-            <span className="text-sm text-amber-700">Check the Service tank reading above before saving.</span>
           )}
         </div>
       </form>

@@ -175,20 +175,16 @@ export function getMockReadingWithPrevious(dateStr) {
   const sorted = toSortedReadings(state.readingsByDate);
   const reading = state.readingsByDate.get(dateStr) || null;
   let previous = null;
-  let lastServiceTank = null;
   for (let i = sorted.length - 1; i >= 0; i--) {
     if (sorted[i].date < dateStr) {
-      if (previous == null) previous = sorted[i];
-      if (lastServiceTank == null && sorted[i].serviceTankLitres != null) {
-        lastServiceTank = { date: sorted[i].date, litres: sorted[i].serviceTankLitres };
-      }
-      if (previous != null && lastServiceTank != null) break;
+      previous = sorted[i];
+      break;
     }
   }
-  return { reading: serialize(reading), previous: serialize(previous), lastServiceTank };
+  return { reading: serialize(reading), previous: serialize(previous) };
 }
 
-export function upsertMockReading(body, { adminConfirmedServiceTank = false } = {}) {
+export function upsertMockReading(body) {
   const state = getState();
   const date = parseDateOnly(body.date);
   if (!date) {
@@ -232,10 +228,6 @@ export function upsertMockReading(body, { adminConfirmedServiceTank = false } = 
       : [];
   } else if (!("dieselIssuances" in next)) {
     next.dieselIssuances = [];
-  }
-
-  if (adminConfirmedServiceTank && next.serviceTankLitres != null) {
-    next.serviceTankConfirmedLitres = next.serviceTankLitres;
   }
 
   state.readingsByDate.set(dateStr, next);
