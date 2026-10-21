@@ -23,6 +23,8 @@ function EntryForm() {
   const [previous, setPrevious] = useState(null);
   const [lastServiceTank, setLastServiceTank] = useState(null);
   const [serviceTankAck, setServiceTankAck] = useState(false);
+  const [serviceTankConfirmed, setServiceTankConfirmed] = useState(null);
+  const [role, setRole] = useState(null);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
@@ -37,6 +39,7 @@ function EntryForm() {
       .then((r) => r.json())
       .then((d) => {
         const role = d.user?.role;
+        setRole(role ?? null);
         if (role !== "ADMIN" && role !== "ENGINEER") {
           setForbidden(true);
           router.replace("/");
@@ -60,6 +63,7 @@ function EntryForm() {
         setPrevious(data.previous);
         setLastServiceTank(data.lastServiceTank ?? null);
         setServiceTankAck(false);
+        setServiceTankConfirmed(r.serviceTankConfirmedLitres ?? null);
       })
       .finally(() => active && setLoading(false));
     return () => {
@@ -80,7 +84,9 @@ function EntryForm() {
   const serviceTankEntered = values.serviceTankLitres !== "" && values.serviceTankLitres != null ? Number(values.serviceTankLitres) : null;
   const expectedServiceTank = lastServiceTank != null && serviceTankEntered != null ? lastServiceTank.litres - issuedToday : null;
   const serviceTankDiff = expectedServiceTank != null ? Math.round((serviceTankEntered - expectedServiceTank) * 100) / 100 : null;
-  const serviceTankMismatch = serviceTankDiff != null && Math.abs(serviceTankDiff) > 0.5;
+  // An ADMIN already confirmed this exact value for this day — don't ask again.
+  const serviceTankAlreadyConfirmed = serviceTankConfirmed != null && serviceTankConfirmed === serviceTankEntered;
+  const serviceTankMismatch = serviceTankDiff != null && Math.abs(serviceTankDiff) > 0.5 && !serviceTankAlreadyConfirmed;
   const canSave = !serviceTankMismatch || serviceTankAck;
 
   function addIssuance() {
@@ -109,9 +115,12 @@ function EntryForm() {
     const res = await fetch("/api/readings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date, ...values }),
+      body: JSON.stringify({ date, ...values, serviceTankAck: serviceTankMismatch && serviceTankAck }),
     });
     setStatus(res.ok ? "saved" : "error");
+    if (res.ok && role === "ADMIN" && serviceTankMismatch && serviceTankAck) {
+      setServiceTankConfirmed(serviceTankEntered);
+    }
     if (res.ok) setTimeout(() => setStatus(""), 2500);
   }
 

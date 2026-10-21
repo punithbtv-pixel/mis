@@ -188,7 +188,7 @@ export function getMockReadingWithPrevious(dateStr) {
   return { reading: serialize(reading), previous: serialize(previous), lastServiceTank };
 }
 
-export function upsertMockReading(body) {
+export function upsertMockReading(body, { adminConfirmedServiceTank = false } = {}) {
   const state = getState();
   const date = parseDateOnly(body.date);
   if (!date) {
@@ -232,6 +232,10 @@ export function upsertMockReading(body) {
       : [];
   } else if (!("dieselIssuances" in next)) {
     next.dieselIssuances = [];
+  }
+
+  if (adminConfirmedServiceTank && next.serviceTankLitres != null) {
+    next.serviceTankConfirmedLitres = next.serviceTankLitres;
   }
 
   state.readingsByDate.set(dateStr, next);

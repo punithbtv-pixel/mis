@@ -21,6 +21,7 @@ model DailyReading {
   dieselIssued            Float? // diesel issued that day (litres)
   dieselIssuances         Json? // line items: [{ to, comment, liters }]
   serviceTankLitres       Float? // service tank stock (litres); entered occasionally, held constant between entries
+  serviceTankConfirmedLitres Float? // Service Tank value an ADMIN confirmed despite the entry-form mismatch warning
 
   // Grid power
   nepaMeterKwh          Float? // NEPA (grid) main meter reading (KWH)

@@ -63,8 +63,14 @@ export async function POST(request) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  // An ADMIN ticking "This reading is correct" on the Service Tank mismatch
+  // warning records the confirmed value, so the warning isn't shown again for
+  // that day (unless the reading is later changed to something else).
+  const adminConfirmedServiceTank =
+    auth.session.role === ROLES.ADMIN && body.serviceTankAck === true;
+
   if (isUiOnlyMode()) {
-    const mock = upsertMockReading(body);
+    const mock = upsertMockReading(body, { adminConfirmedServiceTank });
     if (mock.error) {
       return NextResponse.json({ error: mock.error }, { status: mock.status ?? 400 });
     }
@@ -91,6 +97,9 @@ export async function POST(request) {
   }
   if ("remarks" in body) data.remarks = body.remarks || null;
   if ("dieselIssuances" in body) data.dieselIssuances = sanitizeIssuances(body.dieselIssuances);
+  if (adminConfirmedServiceTank && data.serviceTankLitres != null) {
+    data.serviceTankConfirmedLitres = data.serviceTankLitres;
+  }
 
   const saved = await prisma.dailyReading.upsert({
     where: { date },
