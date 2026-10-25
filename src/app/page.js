@@ -458,26 +458,6 @@ export default function DashboardPage() {
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Panel title="Daily Power Consumption (KWH)">
-              <ResponsiveContainer width="100%" height={354}>
-                <LineChart data={series} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" />
-                  <XAxis dataKey="day" fontSize={11} />
-                  <YAxis fontSize={11} />
-                  <Tooltip labelFormatter={trendTooltipLabel} />
-                  <Legend
-                    formatter={(value) => {
-                      const mtd = { NEPA: t.nepaKwh, Milling: t.ebMilling, "Parboil & Utility": t.ebUtility }[value];
-                      return mtd != null ? `${value} (${fmt(mtd)} KWH)` : value;
-                    }}
-                  />
-                  <Line type="monotone" dataKey="nepaConsumption" name="NEPA" stroke={TREND_COLORS.nepa} dot={false} strokeWidth={2} />
-                  {canViewMillingUtility && <Line type="monotone" dataKey="ebMilling" name="Milling" stroke={TREND_COLORS.milling} dot={false} strokeWidth={2} />}
-                  {canViewMillingUtility && <Line type="monotone" dataKey="ebUtility" name="Parboil & Utility" stroke={TREND_COLORS.utility} dot={false} strokeWidth={2} />}
-                </LineChart>
-              </ResponsiveContainer>
-            </Panel>
-
             <Panel title="Daily Diesel Consumption (L)">
               <div className="hidden md:block">
                 <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
@@ -547,6 +527,26 @@ export default function DashboardPage() {
                     strokeWidth={2}
                   />
                 </ComposedChart>
+              </ResponsiveContainer>
+            </Panel>
+
+            <Panel title="Daily Power Consumption (KWH)">
+              <ResponsiveContainer width="100%" height={354}>
+                <LineChart data={series} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#eef2f7" />
+                  <XAxis dataKey="day" fontSize={11} />
+                  <YAxis fontSize={11} />
+                  <Tooltip labelFormatter={trendTooltipLabel} />
+                  <Legend
+                    formatter={(value) => {
+                      const mtd = { NEPA: t.nepaKwh, Milling: t.ebMilling, "Parboil & Utility": t.ebUtility }[value];
+                      return mtd != null ? `${value} (${fmt(mtd)} KWH)` : value;
+                    }}
+                  />
+                  <Line type="monotone" dataKey="nepaConsumption" name="NEPA" stroke={TREND_COLORS.nepa} dot={false} strokeWidth={2} />
+                  {canViewMillingUtility && <Line type="monotone" dataKey="ebMilling" name="Milling" stroke={TREND_COLORS.milling} dot={false} strokeWidth={2} />}
+                  {canViewMillingUtility && <Line type="monotone" dataKey="ebUtility" name="Parboil & Utility" stroke={TREND_COLORS.utility} dot={false} strokeWidth={2} />}
+                </LineChart>
               </ResponsiveContainer>
             </Panel>
 
