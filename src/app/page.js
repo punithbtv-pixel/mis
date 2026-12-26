@@ -353,6 +353,17 @@ export default function DashboardPage() {
     return null;
   }, [series]);
 
+  // Legend figures: each series' most recent recorded day, not the month total.
+  const lastDayValues = useMemo(() => {
+    const out = {};
+    for (const point of series) {
+      for (const [key, v] of Object.entries(point)) {
+        if (v != null) out[key] = v;
+      }
+    }
+    return out;
+  }, [series]);
+
   const t = data?.totals;
   const hasData = series.length > 0;
 
@@ -496,11 +507,11 @@ export default function DashboardPage() {
                       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
                         <span className="inline-flex items-center gap-1.5">
                           <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: TREND_COLORS.diesel }} />
-                          Consumption (L) ({fmt(t.dieselConsumed)} L)
+                          Consumption (L) ({fmt(lastDayValues.dieselConsumption)} L)
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: TREND_COLORS.issued }} />
-                          Issued (L) ({fmt(t.dieselIssued)} L)
+                          Issued (L) ({fmt(lastDayValues.dieselIssued)} L)
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: TREND_COLORS.stock }} />
@@ -538,10 +549,7 @@ export default function DashboardPage() {
                   <YAxis fontSize={11} />
                   <Tooltip labelFormatter={trendTooltipLabel} />
                   <Legend
-                    formatter={(value) => {
-                      const mtd = { NEPA: t.nepaKwh, Milling: t.ebMilling, "Parboil & Utility": t.ebUtility }[value];
-                      return mtd != null ? `${value} (${fmt(mtd)} KWH)` : value;
-                    }}
+                    formatter={(value, entry) => `${value} (${fmt(lastDayValues[entry.dataKey])} KWH)`}
                   />
                   <Line type="monotone" dataKey="nepaConsumption" name="NEPA" stroke={TREND_COLORS.nepa} dot={false} strokeWidth={2} />
                   {canViewMillingUtility && <Line type="monotone" dataKey="ebMilling" name="Milling" stroke={TREND_COLORS.milling} dot={false} strokeWidth={2} />}
@@ -557,7 +565,9 @@ export default function DashboardPage() {
                   <XAxis dataKey="day" fontSize={11} />
                   <YAxis fontSize={11} />
                   <Tooltip labelFormatter={trendTooltipLabel} />
-                  <Legend />
+                  <Legend
+                    formatter={(value, entry) => `${value} (${fmt(lastDayValues[entry.dataKey], 1)} hrs)`}
+                  />
                   {RUN_HOUR_EQUIPMENT.map((eq, i) => (
                     <Bar
                       key={eq.field}
